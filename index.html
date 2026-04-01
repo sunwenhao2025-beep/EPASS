@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>E-PASS 术后风险预测系统</title>
+<meta name="description" content="基于Haga et al.(1999) E-PASS评分体系的术后并发症风险预测工具">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏥</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%;height:100%}
+body{font-family:'Noto Sans SC',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f5f7fb;min-height:100vh;color:#1e293b;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+.mono{font-family:'DM Mono','SF Mono','Menlo',monospace}
+button,input,select{font-family:inherit;outline:none}
+button{border:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+::-webkit-scrollbar{width:0;height:0}
+::placeholder{color:#94a3b8}
+
+/* Pages */
+.page{display:none;min-height:100vh;padding-bottom:72px}
+.page.active{display:block;animation:fadeIn .3s ease}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* Tab Bar */
+.tabbar{position:fixed;bottom:0;left:0;right:0;max-width:600px;margin:0 auto;height:58px;background:#fff;display:none;border-top:1px solid #eef1f6;z-index:100;padding-bottom:env(safe-area-inset-bottom,0)}
+.tabbar.show{display:flex}
+.tb{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#94a3b8;transition:color .2s;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tb.on{color:#2563eb}
+.tb .ti{font-size:20px;line-height:1}
+.tb .tt{font-size:10px;font-weight:500}
+
+/* Container */
+.container{max-width:600px;margin:0 auto;position:relative}
+
+/* Login */
+#pg-login{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:40px 20px;background:linear-gradient(160deg,#1e3a8a 0%,#2563eb 40%,#3b82f6 70%,#60a5fa 100%);position:relative;overflow:hidden}
+.bg-c{position:absolute;border-radius:50%;background:rgba(255,255,255,.06)}
+.bg-c.a{top:-80px;right:-50px;width:200px;height:200px}
+.bg-c.b{bottom:-50px;left:-30px;width:140px;height:140px;background:rgba(255,255,255,.04)}
+.lcard{background:rgba(255,255,255,.12);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border-radius:24px;padding:36px 26px;width:100%;max-width:400px;text-align:center;border:1px solid rgba(255,255,255,.18);z-index:1;position:relative}
+.llogo{width:68px;height:68px;border-radius:18px;background:rgba(255,255,255,.2);margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-size:32px;box-shadow:0 4px 16px rgba(0,0,0,.1)}
+.ltitle{font-size:22px;font-weight:700;color:#fff;margin-bottom:4px}
+.lsub{font-size:12px;color:rgba(255,255,255,.65);margin-bottom:24px}
+.auth-tabs{display:flex;margin-bottom:18px;border-radius:12px;background:rgba(255,255,255,.1);padding:2px}
+.auth-tab{flex:1;padding:9px 0;border-radius:10px;background:transparent;color:rgba(255,255,255,.5);font-size:14px;font-weight:600;transition:all .2s}
+.auth-tab.on{background:rgba(255,255,255,.2);color:#fff}
+.linput{width:100%;padding:12px 16px;margin-bottom:10px;border-radius:12px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:#fff;font-size:15px}
+.lerr{color:#fca5a5;font-size:12px;margin-bottom:8px;min-height:16px}
+.lbtn{width:100%;padding:13px 0;border-radius:14px;background:#2563eb;color:#fff;font-size:15px;font-weight:600;box-shadow:0 4px 14px rgba(37,99,235,.4);margin-top:2px;transition:opacity .2s}
+.lbtn:disabled{opacity:.6}
+.ldiv{display:flex;align-items:center;margin:18px 0;color:rgba(255,255,255,.3);font-size:12px}
+.ldiv::before,.ldiv::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.15)}
+.ldiv span{padding:0 10px}
+.gbtn{width:100%;padding:12px 0;border-radius:14px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.8);font-size:14px;font-weight:500;border:1px solid rgba(255,255,255,.2)}
+.gbtn:active{background:rgba(255,255,255,.15)}
+.lfooter{margin-top:22px;font-size:11px;color:rgba(255,255,255,.35);line-height:1.6}
+
+/* Header */
+.hdr{padding:20px 20px 16px;background:linear-gradient(135deg,#1e3a8a,#2563eb 55%,#60a5fa);color:#fff;border-radius:0 0 24px 24px;box-shadow:0 4px 18px rgba(37,99,235,.25);position:relative;overflow:hidden}
+.hdr::after{content:'';position:absolute;top:-24px;right:-24px;width:80px;height:80px;border-radius:50%;background:rgba(255,255,255,.05)}
+.hdr-row{display:flex;justify-content:space-between;align-items:center}
+.hdr h1{font-size:20px;font-weight:700;letter-spacing:1px}
+.hdr p{font-size:12px;opacity:.75;margin-top:2px}
+.hdr .hi{font-size:11px;opacity:.6}
+
+/* Mode tabs */
+.mtabs{display:flex;margin:14px 14px 0;border-radius:13px;background:#e2e8f0;padding:3px}
+.mtab{flex:1;padding:9px 0;border-radius:10px;font-size:13px;font-weight:600;background:transparent;color:#64748b;transition:all .2s;text-align:center}
+.mtab.on{background:#fff;color:#2563eb;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+
+/* Card */
+.cd{background:#fff;border-radius:18px;padding:18px 16px;margin:12px 14px;box-shadow:0 1px 8px rgba(0,0,0,.04);border:1px solid #f1f5f9}
+.cd-h{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.cd-ic{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.cd-t{font-size:15px;font-weight:600}
+
+/* Slider */
+.sl{margin-bottom:18px}
+.sl-top{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px}
+.sl-nm{font-size:14px;font-weight:500;color:#334155}
+.sl-v{font-size:14px;font-weight:700;color:#2563eb;background:#eff6ff;border-radius:7px;padding:2px 10px}
+.sl-wrap{position:relative;height:28px;display:flex;align-items:center}
+.sl-bg{position:absolute;left:0;right:0;height:5px;border-radius:3px;background:#e2e8f0}
+.sl-fill{position:absolute;left:0;height:5px;border-radius:3px;background:linear-gradient(90deg,#3b82f6,#2563eb);transition:width .05s}
+input[type=range]{position:absolute;left:0;width:100%;height:28px;-webkit-appearance:none;appearance:none;background:transparent;cursor:pointer;z-index:2}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #2563eb;box-shadow:0 2px 6px rgba(37,99,235,.3)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #2563eb;box-shadow:0 2px 6px rgba(37,99,235,.3)}
+.sl-r{display:flex;justify-content:space-between;font-size:10px;color:#94a3b8;margin-top:2px}
+
+/* Toggle */
+.tog{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;margin-bottom:6px;border-radius:12px;cursor:pointer;border:1.5px solid #e2e8f0;background:#f8fafc;transition:all .2s;user-select:none}
+.tog.on{background:#eff6ff;border-color:#93c5fd}
+.tog-nm{font-size:14px;font-weight:500;color:#334155}
+.tog-d{font-size:11px;color:#94a3b8;margin-top:1px}
+.tog-sw{width:42px;height:23px;border-radius:12px;position:relative;background:#cbd5e1;transition:background .2s;flex-shrink:0}
+.tog.on .tog-sw{background:#2563eb}
+.tog-k{width:19px;height:19px;border-radius:50%;background:#fff;position:absolute;top:2px;left:2px;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.tog.on .tog-k{left:21px}
+
+/* Radio */
+.rg{margin-bottom:18px}
+.rg-l{font-size:14px;font-weight:500;color:#334155;margin-bottom:6px}
+.rg-o{display:flex;gap:5px;flex-wrap:wrap}
+.rb{flex:1 1 auto;min-width:48px;padding:7px 4px;border:1.5px solid #e2e8f0;border-radius:10px;text-align:center;background:#fff;color:#475569;font-size:13px;font-weight:600;transition:all .15s}
+.rb.on{background:#2563eb;color:#fff;border-color:#2563eb}
+.rb small{display:block;font-size:9px;font-weight:400;margin-top:1px;opacity:.75}
+.rb.on small{color:#dbeafe}
+
+/* Procedures */
+.pr{padding:11px 13px;margin-bottom:5px;border-radius:12px;cursor:pointer;border:1.5px solid #e2e8f0;background:#f8fafc;display:flex;justify-content:space-between;align-items:center;transition:all .15s}
+.pr.on{background:#eff6ff;border-color:#93c5fd}
+.pr.on .pr-n{color:#1e40af}
+.pr-n{font-size:14px;font-weight:500;color:#334155}
+.pr-e{font-size:11px;color:#94a3b8}
+.pr-v{font-size:12px;font-weight:600;color:#2563eb;background:#dbeafe;border-radius:6px;padding:2px 8px;flex-shrink:0}
+
+/* Result */
+.res{background:#fff;border-radius:18px;padding:18px 16px;margin:12px 14px;box-shadow:0 3px 14px rgba(0,0,0,.06);border:2px solid #a7f3d0;transition:border-color .3s}
+.g-area{text-align:center;padding:4px 0}
+.g-num{font-size:28px;font-weight:700;transition:color .3s}
+.g-lbl{font-size:12px;color:#64748b;margin-top:2px}
+.rk-w{text-align:center;margin:10px 0 14px}
+.rk-b{display:inline-flex;align-items:center;gap:6px;padding:7px 20px;border-radius:20px;font-weight:700;font-size:15px;border:1.5px solid;transition:all .3s}
+.rk-p{font-size:12px;color:#64748b;margin-top:5px}
+.sc-row{display:flex;gap:7px}
+.sc{flex:1;padding:11px 8px;border-radius:12px;background:#f8fafc;border:1px solid #eef1f6;text-align:center}
+.sc-l{font-size:10px;color:#64748b;font-weight:500;margin-bottom:3px}
+.sc-v{font-size:18px;font-weight:700;transition:color .3s}
+.sc-s{font-size:9px;color:#94a3b8;margin-top:1px}
+
+/* Save btn */
+.save{display:block;width:calc(100% - 28px);margin:12px 14px;padding:13px 0;border-radius:14px;background:linear-gradient(135deg,#2563eb,#3b82f6);color:#fff;font-size:15px;font-weight:600;text-align:center;box-shadow:0 4px 14px rgba(37,99,235,.3)}
+.save:active{transform:scale(.97)}
+
+/* Formula */
+.fm{background:#f8fafc;border-radius:12px;padding:12px;margin:10px 14px;border:1px solid #e2e8f0}
+.fm-t{font-size:12px;font-weight:600;color:#475569;margin-bottom:6px}
+.fm-b{font-size:10.5px;color:#64748b;line-height:2}
+.hl-p{color:#6366f1;font-weight:600}.hl-s{color:#eab308;font-weight:600}.hl-c{color:#ef4444;font-weight:600}
+.disc{text-align:center;font-size:11px;color:#94a3b8;padding:8px 14px 16px;line-height:1.6}
+
+/* History */
+.empty{text-align:center;padding:60px 20px;color:#94a3b8}
+.empty-i{font-size:44px;margin-bottom:10px;opacity:.5}
+.hi{background:#fff;border-radius:16px;padding:14px 16px;margin:10px 14px;box-shadow:0 1px 6px rgba(0,0,0,.04);border:1px solid #f1f5f9;display:flex;justify-content:space-between;align-items:center}
+.hi-l{flex:1;min-width:0}
+.hi-pt{font-size:14px;font-weight:600;color:#1e293b;margin-bottom:3px}
+.hi-m{font-size:12px;color:#94a3b8}
+.hi-d{font-size:11px;color:#b0b8c9;margin-top:6px}
+.hi-del{font-size:11px;color:#ef4444;cursor:pointer;margin-top:3px;display:inline-block}
+.hi-del:hover{text-decoration:underline}
+.hi-r{text-align:right;flex-shrink:0;margin-left:12px}
+.hi-crs{font-size:20px;font-weight:700}
+.hi-rk{font-size:11px;font-weight:600;padding:2px 8px;border-radius:6px;display:inline-block;margin-top:3px}
+
+/* Profile */
+.pcard{background:#fff;border-radius:18px;padding:24px 20px;margin:14px;text-align:center;box-shadow:0 1px 8px rgba(0,0,0,.04)}
+.pavatar{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#3b82f6,#8b5cf6);margin:0 auto 12px;display:flex;align-items:center;justify-content:center;font-size:28px;color:#fff;box-shadow:0 4px 14px rgba(59,130,246,.3)}
+.pname{font-size:18px;font-weight:700}
+.pid{font-size:12px;color:#94a3b8;margin-top:2px}
+.st-row{display:flex;gap:10px;margin-top:18px}
+.st{flex:1;padding:12px 8px;background:#f8fafc;border-radius:14px}
+.st-n{font-size:22px;font-weight:700;color:#2563eb}
+.st-l{font-size:11px;color:#94a3b8;margin-top:2px}
+.mlist{margin:10px 14px;background:#fff;border-radius:16px;overflow:hidden}
+.mi{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid #f1f5f9;cursor:pointer}
+.mi:last-child{border-bottom:none}
+.mi-l{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:500;color:#334155}
+.mi-ic{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px}
+.mi-a{color:#cbd5e1;font-size:16px}
+.logout{display:block;width:calc(100% - 28px);margin:20px 14px;padding:13px;border-radius:14px;background:#fff;color:#ef4444;font-size:15px;font-weight:600;text-align:center;border:1px solid #fecaca}
+.logout:active{background:#fef2f2}
+
+/* Toast */
+.toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.9);background:rgba(0,0,0,.78);color:#fff;padding:11px 22px;border-radius:11px;font-size:14px;z-index:999;opacity:0;transition:all .25s;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+
+/* Text input */
+.tinput{width:100%;padding:9px 13px;border:1.5px solid #e2e8f0;border-radius:10px;font-size:14px;background:#f8fafc;color:#334155}
+.tinput:focus{border-color:#93c5fd}
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="toast" id="toast"></div>
+
+<!-- ═══════ LOGIN ═══════ -->
+<div class="page active" id="pg-login">
+  <div class="bg-c a"></div><div class="bg-c b"></div>
+  <div class="lcard">
+    <div class="llogo">🏥</div>
+    <div class="ltitle">E-PASS 术后风险预测</div>
+    <div class="lsub">Estimation of Physiologic Ability & Surgical Stress</div>
+    <div class="auth-tabs">
+      <button class="auth-tab on" id="at-login" onclick="setAuthMode('login')">登录</button>
+      <button class="auth-tab" id="at-reg" onclick="setAuthMode('register')">注册</button>
+    </div>
+    <input class="linput" id="a-name" placeholder="用户名" autocomplete="username">
+    <input class="linput" id="a-pwd" placeholder="密码" type="password" autocomplete="current-password">
+    <div class="lerr" id="a-err"></div>
+    <button class="lbtn" id="a-btn" onclick="doAuth()">登 录</button>
+    <div class="ldiv"><span>或</span></div>
+    <button class="gbtn" onclick="doGuest()">游客模式体验</button>
+    <div class="lfooter">注册后数据持久保存 · 游客模式仅本浏览器有效</div>
+  </div>
+</div>
+
+<!-- ═══════ CALC ═══════ -->
+<div class="page" id="pg-calc">
+  <div class="hdr"><div class="hdr-row"><div><h1>🏥 术后风险预测</h1><p>E-PASS / mE-PASS 评分系统</p></div><div class="hi" id="hdr-hi"></div></div></div>
+  <div class="mtabs">
+    <button class="mtab on" id="mt-e" onclick="setMode('epass')">📊 E-PASS</button>
+    <button class="mtab" id="mt-m" onclick="setMode('mepass')">⚡ mE-PASS</button>
+  </div>
+  <!-- PRS -->
+  <div class="cd">
+    <div class="cd-h"><div class="cd-ic" style="background:#eff6ff">👤</div><div class="cd-t">患者参数 (PRS)</div></div>
+    <div style="margin-bottom:14px"><input class="tinput" id="i-pt" placeholder="患者标识（可选，如：张某 / 床号12）"></div>
+    <div class="sl"><div class="sl-top"><span class="sl-nm">年龄</span><span class="sl-v mono" id="v-age">60 岁</span></div><div class="sl-wrap"><div class="sl-bg"></div><div class="sl-fill" id="f-age"></div><input type="range" id="i-age" min="18" max="100" value="60" oninput="usl('age',this.value,18,100,'岁')"></div><div class="sl-r"><span>18</span><span>100</span></div></div>
+    <div class="rg"><div class="rg-l">ASA 分级</div><div class="rg-o" id="rg-asa"></div></div>
+    <div class="rg"><div class="rg-l">ECOG 体力状态</div><div class="rg-o" id="rg-ecog"></div></div>
+    <div id="t-heart" class="tog" onclick="ttog('heart')"><div><div class="tog-nm">严重心脏病</div><div class="tog-d">NYHA III-IV 或严重心律失常</div></div><div class="tog-sw"><div class="tog-k"></div></div></div>
+    <div id="t-lung" class="tog" onclick="ttog('lung')"><div><div class="tog-nm">严重肺部疾病</div><div class="tog-d">需长期氧疗的肺功能障碍</div></div><div class="tog-sw"><div class="tog-k"></div></div></div>
+    <div id="t-dm" class="tog" onclick="ttog('dm')"><div><div class="tog-nm">糖尿病</div></div><div class="tog-sw"><div class="tog-k"></div></div></div>
+  </div>
+  <!-- SSS -->
+  <div class="cd">
+    <div class="cd-h"><div class="cd-ic" style="background:#fef3c7">🔪</div><div class="cd-t" id="surg-t">手术参数 (SSS)</div></div>
+    <div id="bx-e">
+      <div class="sl"><div class="sl-top"><span class="sl-nm">术中出血量</span><span class="sl-v mono" id="v-bl">200 g</span></div><div class="sl-wrap"><div class="sl-bg"></div><div class="sl-fill" id="f-bl"></div><input type="range" id="i-bl" min="0" max="5000" step="10" value="200" oninput="usl('bl',this.value,0,5000,'g')"></div><div class="sl-r"><span>0</span><span>5000</span></div></div>
+      <div class="sl"><div class="sl-top"><span class="sl-nm">体重</span><span class="sl-v mono" id="v-bw">65 kg</span></div><div class="sl-wrap"><div class="sl-bg"></div><div class="sl-fill" id="f-bw"></div><input type="range" id="i-bw" min="30" max="150" value="65" oninput="usl('bw',this.value,30,150,'kg')"></div><div class="sl-r"><span>30</span><span>150</span></div></div>
+      <div class="sl"><div class="sl-top"><span class="sl-nm">手术时间</span><span class="sl-v mono" id="v-ot">3.0 小时</span></div><div class="sl-wrap"><div class="sl-bg"></div><div class="sl-fill" id="f-ot"></div><input type="range" id="i-ot" min="5" max="120" step="5" value="30" oninput="usl('ot',this.value,5,120,'小时')"></div><div class="sl-r"><span>0.5</span><span>12</span></div></div>
+      <div class="rg"><div class="rg-l">切口范围</div><div class="rg-o" id="rg-inc"></div></div>
+    </div>
+    <div id="bx-m" style="display:none"><div style="font-size:12px;color:#64748b;margin-bottom:10px">选择术式，系统使用该术式的标准 SSS 中位数 (SSSf)</div><div id="plist"></div></div>
+  </div>
+  <!-- Result -->
+  <div class="res" id="res-cd">
+    <div class="cd-h"><div class="cd-ic" style="background:#f0fdf4">📈</div><div class="cd-t">评估结果</div></div>
+    <div class="g-area">
+      <svg id="gauge" viewBox="0 0 200 120" style="width:100%;max-width:240px"><defs><linearGradient id="gg" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#10b981"/><stop offset="30%" stop-color="#eab308"/><stop offset="60%" stop-color="#f97316"/><stop offset="100%" stop-color="#ef4444"/></linearGradient></defs><path d="M 20 95 A 80 80 0 0 1 180 95" fill="none" stroke="#e5e7eb" stroke-width="14" stroke-linecap="round"/><path d="M 20 95 A 80 80 0 0 1 180 95" fill="none" stroke="url(#gg)" stroke-width="14" stroke-linecap="round" opacity=".85"/><line id="ndl" x1="100" y1="95" x2="35" y2="95" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/><circle cx="100" cy="95" r="5" fill="#1e293b"/><text x="15" y="111" font-size="9" fill="#94a3b8" text-anchor="middle">-0.5</text><text x="185" y="111" font-size="9" fill="#94a3b8" text-anchor="middle">2.0</text></svg>
+      <div class="g-num mono" id="g-num">0.0000</div>
+      <div class="g-lbl" id="g-lbl">综合风险评分 (CRS)</div>
+    </div>
+    <div class="rk-w"><div class="rk-b" id="rk-b"><span id="rk-i">✓</span> <span id="rk-t">低风险</span></div><div class="rk-p" id="rk-p"></div></div>
+    <div class="sc-row">
+      <div class="sc"><div class="sc-l">PRS</div><div class="sc-v mono" id="s-p" style="color:#6366f1">0.0000</div><div class="sc-s">术前风险</div></div>
+      <div class="sc"><div class="sc-l" id="s-sl">SSS</div><div class="sc-v mono" id="s-s" style="color:#eab308">0.0000</div><div class="sc-s">手术应激</div></div>
+      <div class="sc"><div class="sc-l" id="s-cl">CRS</div><div class="sc-v mono" id="s-c" style="color:#10b981">0.0000</div><div class="sc-s">综合风险</div></div>
+    </div>
+  </div>
+  <button class="save" onclick="saveRec()">💾 保存本次评估记录</button>
+  <div class="fm"><div class="fm-t">📐 公式参考</div><div class="fm-b mono" id="fm-b"></div></div>
+  <div class="disc">⚕️ 仅供临床参考 · Haga et al. (1999) E-PASS</div>
+</div>
+
+<!-- ═══════ HISTORY ═══════ -->
+<div class="page" id="pg-hist">
+  <div class="hdr"><h1>📋 评估记录</h1><p>历史评估结果回顾</p></div>
+  <div id="hlist"></div>
+</div>
+
+<!-- ═══════ PROFILE ═══════ -->
+<div class="page" id="pg-prof">
+  <div class="hdr"><h1>👤 个人中心</h1><p id="prof-sub">账户与设置</p></div>
+  <div class="pcard">
+    <div class="pavatar">👨‍⚕️</div>
+    <div class="pname" id="p-name">用户</div>
+    <div class="pid" id="p-id">ID: --</div>
+    <div class="st-row">
+      <div class="st"><div class="st-n mono" id="p-cnt">0</div><div class="st-l">评估次数</div></div>
+      <div class="st"><div class="st-n mono" id="p-hi">0</div><div class="st-l">高风险预警</div></div>
+      <div class="st"><div class="st-n mono" id="p-day">1</div><div class="st-l">使用天数</div></div>
+    </div>
+  </div>
+  <div class="mlist">
+    <div class="mi" onclick="toast('敬请期待')"><div class="mi-l"><div class="mi-ic" style="background:#eff6ff">📊</div>数据导出</div><div class="mi-a">›</div></div>
+    <div class="mi" onclick="toast('敬请期待')"><div class="mi-l"><div class="mi-ic" style="background:#f0fdf4">📖</div>使用帮助</div><div class="mi-a">›</div></div>
+    <div class="mi" onclick="toast('敬请期待')"><div class="mi-l"><div class="mi-ic" style="background:#faf5ff">💬</div>意见反馈</div><div class="mi-a">›</div></div>
+    <div class="mi" onclick="toast('v1.0.0 · Haga et al. 1999')"><div class="mi-l"><div class="mi-ic" style="background:#f8fafc">ℹ️</div>关于</div><div class="mi-a">›</div></div>
+  </div>
+  <button class="logout" onclick="doLogout()">退出登录</button>
+</div>
+
+<!-- Tab Bar -->
+<div class="tabbar" id="tbar">
+  <div class="tb on" id="tb-c" onclick="go('calc')"><div class="ti">🏥</div><div class="tt">评估</div></div>
+  <div class="tb" id="tb-h" onclick="go('hist')"><div class="ti">📋</div><div class="tt">记录</div></div>
+  <div class="tb" id="tb-p" onclick="go('prof')"><div class="ti">👤</div><div class="tt">我的</div></div>
+</div>
+
+</div><!-- /container -->
+
+<script>
+/* ═══ DATA ═══ */
+var ASA=[{v:1,l:'I',d:'健康'},{v:2,l:'II',d:'轻度全身病'},{v:3,l:'III',d:'严重全身病'},{v:4,l:'IV',d:'危及生命'},{v:5,l:'V',d:'濒死'}];
+var ECOG=[{v:0,l:'0',d:'完全活动'},{v:1,l:'1',d:'轻度受限'},{v:2,l:'2',d:'自理'},{v:3,l:'3',d:'有限自理'},{v:4,l:'4',d:'失能'}];
+var INC=[{v:0,l:'微创/腹腔镜',d:'0分'},{v:1,l:'单区域切口',d:'1分'},{v:2,l:'双区域切口',d:'2分'}];
+var PR=[{n:'胃切除术（胃癌根治）',e:'Gastrectomy (radical)',s:.328},{n:'结直肠切除术',e:'Colorectal resection',s:.235},{n:'肝切除术',e:'Hepatectomy',s:.48},{n:'胰十二指肠切除术',e:'Pancreaticoduodenectomy',s:.65},{n:'食管切除术',e:'Esophagectomy',s:.686},{n:'胆囊切除术（腹腔镜）',e:'Lap. cholecystectomy',s:.058},{n:'阑尾切除术',e:'Appendectomy',s:.042},{n:'疝修补术',e:'Hernia repair',s:.02},{n:'髋关节置换术',e:'Hip arthroplasty',s:.31},{n:'髋关节内固定术',e:'Hip osteosynthesis',s:.18},{n:'脾切除术',e:'Splenectomy',s:.29},{n:'肺叶切除术',e:'Lobectomy (lung)',s:.42}];
+
+var D={md:'epass',age:60,asa:2,ecog:0,heart:0,lung:0,dm:0,bl:200,bw:65,ot:3,inc:1,pi:0};
+var user=null,recs=[];
+
+/* ═══ AUTH ═══ */
+var authMode='login';
+function setAuthMode(m){authMode=m;$('at-login').className='auth-tab'+(m==='login'?' on':'');$('at-reg').className='auth-tab'+(m==='register'?' on':'');$('a-btn').textContent=m==='login'?'登 录':'注 册';$('a-err').textContent=''}
+function doAuth(){
+  var nm=$('a-name').value.trim(),pw=$('a-pwd').value;
+  if(!nm||nm.length<2){$('a-err').textContent='用户名至少2个字符';return}
+  if(!pw||pw.length<4){$('a-err').textContent='密码至少4位';return}
+  var id='u_'+nm.toLowerCase().replace(/\s/g,'_');
+  if(authMode==='register'){
+    if(localStorage.getItem('epa_'+id)){$('a-err').textContent='用户名已被注册';return}
+    localStorage.setItem('epa_'+id,JSON.stringify({id:id,name:nm,pwd:pw,created:today()}));
+    user={id:id,name:nm,created:today()};
+    localStorage.setItem('epa_cur',JSON.stringify(user));
+    recs=[];toast('注册成功 🎉');enter();
+  }else{
+    var ac=localStorage.getItem('epa_'+id);
+    if(!ac){$('a-err').textContent='用户不存在，请先注册';return}
+    ac=JSON.parse(ac);
+    if(ac.pwd!==pw){$('a-err').textContent='密码错误';return}
+    user={id:id,name:ac.name,created:ac.created};
+    localStorage.setItem('epa_cur',JSON.stringify(user));
+    recs=JSON.parse(localStorage.getItem('epa_r_'+id)||'[]');
+    toast('欢迎回来 👋');enter();
+  }
+}
+function doGuest(){
+  user={id:'guest_'+Date.now().toString(36),name:'游客',created:today()};
+  localStorage.setItem('epa_cur',JSON.stringify(user));recs=[];enter();
+  toast('游客模式');
+}
+function doLogout(){
+  localStorage.removeItem('epa_cur');user=null;recs=[];
+  $('tbar').classList.remove('show');show('login');$('a-name').value='';$('a-pwd').value='';$('a-err').textContent='';
+}
+function enter(){$('tbar').classList.add('show');go('calc');$('hdr-hi').textContent='Hi, '+user.name;updProf()}
+
+/* ═══ NAV ═══ */
+function $(id){return document.getElementById(id)}
+function show(pg){document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active')});$('pg-'+pg).classList.add('active')}
+function go(pg){
+  show(pg);
+  ['c','h','p'].forEach(function(t){$('tb-'+t).className='tb'});
+  $('tb-'+pg[0]).className='tb on';
+  if(pg==='hist')renderHist();if(pg==='prof')updProf();
+}
+
+/* ═══ RADIO ═══ */
+function buildRd(cid,opts,cur,key){
+  var c=$(cid);c.innerHTML='';
+  opts.forEach(function(o){
+    var b=document.createElement('button');
+    b.className='rb'+(o.v===cur?' on':'');
+    b.innerHTML=o.l+'<small>'+o.d+'</small>';
+    b.onclick=function(){D[key]=o.v;rfRd(cid,opts,o.v);calc()};
+    c.appendChild(b);
+  });
+}
+function rfRd(cid,opts,v){var bs=$(cid).children;for(var i=0;i<bs.length;i++)bs[i].className='rb'+(opts[i].v===v?' on':'')}
+
+/* ═══ PROCS ═══ */
+function buildPr(){
+  var c=$('plist');c.innerHTML='';
+  PR.forEach(function(p,i){
+    var d=document.createElement('div');d.className='pr'+(i===D.pi?' on':'');d.id='pi-'+i;
+    d.innerHTML='<div><div class="pr-n">'+p.n+'</div><div class="pr-e">'+p.e+'</div></div><div class="pr-v mono">'+p.s.toFixed(3)+'</div>';
+    d.onclick=function(){D.pi=i;PR.forEach(function(_,j){$('pi-'+j).className='pr'+(j===i?' on':'')});calc()};
+    c.appendChild(d);
+  });
+}
+
+/* ═══ SLIDERS ═══ */
+function usl(k,v,mn,mx,u){
+  v=Number(v);D[k]=k==='ot'?v/10:v;
+  var dv=k==='ot'?(v/10).toFixed(1):v;
+  $('v-'+k).textContent=dv+' '+u;
+  $('f-'+k).style.width=((v-mn)/(mx-mn)*100)+'%';
+  calc();
+}
+
+/* ═══ TOGGLES ═══ */
+function ttog(k){D[k]=D[k]?0:1;$('t-'+k).className='tog'+(D[k]?' on':'');calc()}
+
+/* ═══ MODE ═══ */
+function setMode(m){
+  D.md=m;$('mt-e').className='mtab'+(m==='epass'?' on':'');$('mt-m').className='mtab'+(m==='mepass'?' on':'');
+  $('bx-e').style.display=m==='epass'?'block':'none';$('bx-m').style.display=m==='mepass'?'block':'none';
+  $('surg-t').textContent=m==='epass'?'手术参数 (SSS)':'手术类型 (SSSf)';calc();
+}
+
+/* ═══ FORMULA ═══ */
+function cPRS(){return -0.0686+.00345*D.age+.323*D.heart+.205*D.lung+.153*D.dm+.148*D.ecog+.0666*D.asa}
+function cSSS(){var r=D.bw>0?D.bl/D.bw:0;return -.342+.0139*r+.0392*D.ot+.352*D.inc}
+function cCRS(p,s){return -.328+.936*p+.976*s}
+function gRk(c){
+  if(c<-.058)return{l:'低风险',c:'#10b981',bg:'#ecfdf5',bd:'#a7f3d0',i:'✓',p:'并发症率 < 15%'};
+  if(c<.5)return{l:'中等风险',c:'#eab308',bg:'#fefce8',bd:'#fde68a',i:'⚠',p:'并发症率 15-40%'};
+  if(c<1)return{l:'较高风险',c:'#f97316',bg:'#fff7ed',bd:'#fed7aa',i:'⚠',p:'并发症率 40-60%'};
+  return{l:'极高风险',c:'#ef4444',bg:'#fef2f2',bd:'#fecaca',i:'✕',p:'并发症率>60%，需重新评估'};
+}
+
+/* ═══ CALC ═══ */
+var _prs,_sss,_crs,_rk;
+function calc(){
+  _prs=cPRS();
+  _sss=D.md==='epass'?cSSS():PR[D.pi].s;
+  _crs=cCRS(_prs,_sss);_rk=gRk(_crs);
+  var sl=D.md==='epass'?'SSS':'SSSf',cl=D.md==='epass'?'CRS':'CRSf';
+  // needle
+  var cv=Math.max(-.5,Math.min(2,_crs)),pct=(cv+.5)/2.5,ang=-90+pct*180,rd=ang*Math.PI/180;
+  var nd=$('ndl');nd.setAttribute('x2',100+65*Math.cos(rd));nd.setAttribute('y2',95+65*Math.sin(rd));
+  $('g-num').textContent=_crs.toFixed(4);$('g-num').style.color=_rk.c;
+  $('g-lbl').textContent='综合风险评分 ('+cl+')';
+  var rb=$('rk-b');rb.style.background=_rk.bg;rb.style.color=_rk.c;rb.style.borderColor=_rk.bd;
+  $('rk-i').textContent=_rk.i;$('rk-t').textContent=_rk.l;$('rk-p').textContent=_rk.p;
+  $('res-cd').style.borderColor=_rk.bd;
+  $('s-p').textContent=_prs.toFixed(4);$('s-sl').textContent=sl;$('s-s').textContent=_sss.toFixed(4);
+  $('s-cl').textContent=cl;$('s-c').textContent=_crs.toFixed(4);$('s-c').style.color=_rk.c;
+  var f='<span class="hl-p">PRS</span> = −0.0686 + 0.00345×年龄 + 0.323×心脏 + 0.205×肺 + 0.153×糖尿 + 0.148×ECOG + 0.0666×ASA<br>';
+  if(D.md==='epass')f+='<span class="hl-s">SSS</span> = −0.342 + 0.0139×(出血/体重) + 0.0392×时间 + 0.352×切口<br><span class="hl-c">CRS</span> = −0.328 + 0.936×PRS + 0.976×SSS';
+  else f+='<span class="hl-s">SSSf</span> = 术式SSS中位数(固定值)<br><span class="hl-c">CRSf</span> = −0.328 + 0.936×PRS + 0.976×SSSf';
+  $('fm-b').innerHTML=f;
+}
+
+/* ═══ SAVE ═══ */
+function saveRec(){
+  if(!user){toast('请先登录');return}
+  var now=new Date(),pad=function(n){return n<10?'0'+n:''+n};
+  var rec={id:Date.now(),patient:$('i-pt').value.trim()||'未命名患者',
+    mode:D.md==='epass'?'E-PASS':'mE-PASS',age:D.age,asa:D.asa,ecog:D.ecog,
+    heart:D.heart,lung:D.lung,dm:D.dm,prs:_prs,sss:_sss,crs:_crs,
+    riskLevel:_rk.l,proc:D.md==='mepass'?PR[D.pi].n:'',
+    date:now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate()),
+    time:pad(now.getHours())+':'+pad(now.getMinutes())};
+  recs.unshift(rec);
+  if(user.id.indexOf('guest_')!==0) localStorage.setItem('epa_r_'+user.id,JSON.stringify(recs));
+  toast('✅ 已保存');
+}
+
+/* ═══ HISTORY ═══ */
+function renderHist(){
+  var c=$('hlist');
+  if(!recs.length){c.innerHTML='<div class="empty"><div class="empty-i">📋</div><div style="font-size:14px">暂无评估记录</div><div style="font-size:12px;margin-top:4px">完成评估后点击「保存」即可查看</div></div>';return}
+  var h='';recs.forEach(function(r){
+    var rk=gRk(r.crs);
+    h+='<div class="hi"><div class="hi-l"><div class="hi-pt">'+r.patient+'</div><div class="hi-m">'+r.mode+' · '+r.age+'岁 · ASA '+r.asa+'</div>';
+    if(r.proc)h+='<div class="hi-m">'+r.proc+'</div>';
+    h+='<div class="hi-d">'+r.date+' '+r.time+'</div><span class="hi-del" onclick="delRec('+r.id+')">删除</span></div>';
+    h+='<div class="hi-r"><div class="hi-crs mono" style="color:'+rk.c+'">'+r.crs.toFixed(3)+'</div><div class="hi-rk" style="background:'+rk.bg+';color:'+rk.c+'">'+rk.l+'</div></div></div>';
+  });c.innerHTML=h;
+}
+function delRec(id){recs=recs.filter(function(r){return r.id!==id});if(user.id.indexOf('guest_')!==0)localStorage.setItem('epa_r_'+user.id,JSON.stringify(recs));renderHist();toast('已删除')}
+
+/* ═══ PROFILE ═══ */
+function updProf(){
+  if(!user)return;
+  $('p-name').textContent=user.name;$('p-id').textContent='ID: '+user.id;
+  $('prof-sub').textContent=user.name;$('p-cnt').textContent=recs.length;
+  $('p-hi').textContent=recs.filter(function(r){return r.crs>=.5}).length;
+  var d0=new Date(user.created),now=new Date();
+  $('p-day').textContent=Math.max(1,Math.ceil((now-d0)/864e5));
+}
+
+/* ═══ UTILS ═══ */
+function today(){var d=new Date();return d.toISOString().split('T')[0]}
+function toast(m){var t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._t);t._t=setTimeout(function(){t.classList.remove('show')},1600)}
+
+/* ═══ INIT ═══ */
+buildRd('rg-asa',ASA,2,'asa');buildRd('rg-ecog',ECOG,0,'ecog');buildRd('rg-inc',INC,1,'inc');buildPr();
+usl('age',60,18,100,'岁');usl('bl',200,0,5000,'g');usl('bw',65,30,150,'kg');usl('ot',30,5,120,'小时');calc();
+// auto login
+var cu=localStorage.getItem('epa_cur');
+if(cu){cu=JSON.parse(cu);user=cu;recs=JSON.parse(localStorage.getItem('epa_r_'+cu.id)||'[]');enter()}
+
+// Enter key
+$('a-pwd').addEventListener('keydown',function(e){if(e.key==='Enter')doAuth()});
+</script>
+</body>
+</html>
